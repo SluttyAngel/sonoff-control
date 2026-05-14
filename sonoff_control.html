@@ -1,0 +1,548 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Sonoff Control</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
+
+  :root {
+    --bg:       #050A0F;
+    --card:     #0A1520;
+    --border:   #0D2030;
+    --cyan:     #00C8F0;
+    --green:    #00E87A;
+    --red:      #FF1A3C;
+    --amber:    #FFAA00;
+    --dim:      #1A3A50;
+    --text:     #B0D4E8;
+    --textdim:  #2A4A60;
+    --mono:     'Share Tech Mono', monospace;
+    --ui:       'Rajdhani', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--ui);
+    min-height: 100vh;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,200,240,0.012) 2px, rgba(0,200,240,0.012) 4px);
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  /* ── Header ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .header-title {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--cyan);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .header-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--textdim);
+    font-family: var(--mono);
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--textdim);
+    transition: background 0.4s;
+  }
+  .status-dot.ok  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .status-dot.err { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+
+  /* ── URL config ── */
+  .url-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .url-input {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--cyan);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .url-input:focus { border-color: var(--cyan); }
+  .url-save {
+    background: var(--dim);
+    border: 1px solid var(--cyan);
+    border-radius: 6px;
+    color: var(--cyan);
+    font-family: var(--ui);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 8px 14px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+  .url-note {
+    font-size: 10px;
+    color: var(--textdim);
+    font-family: var(--mono);
+    padding: 2px 2px 0;
+  }
+
+  /* ── Relay card ── */
+  .relay-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .relay-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--cyan);
+    opacity: 0.3;
+  }
+  .relay-card.on::before { opacity: 1; background: var(--green); }
+  .relay-card.off::before { opacity: 0.5; background: var(--red); }
+
+  .relay-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .relay-label {
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--textdim);
+    text-transform: uppercase;
+  }
+  .relay-state {
+    font-family: var(--mono);
+    font-size: 22px;
+    letter-spacing: 3px;
+    transition: color 0.3s;
+  }
+  .relay-state.on  { color: var(--green); text-shadow: 0 0 12px var(--green); }
+  .relay-state.off { color: var(--textdim); }
+  .relay-state.unknown { color: var(--amber); }
+
+  .relay-name {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    margin-bottom: 16px;
+    color: var(--text);
+  }
+
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .btn {
+    height: 52px;
+    border-radius: 8px;
+    border: 1px solid;
+    font-family: var(--ui);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-on {
+    background: rgba(0,232,122,0.08);
+    border-color: var(--green);
+    color: var(--green);
+  }
+  .btn-on:hover { background: rgba(0,232,122,0.18); box-shadow: 0 0 16px rgba(0,232,122,0.3); }
+  .btn-off {
+    background: rgba(255,26,60,0.08);
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .btn-off:hover { background: rgba(255,26,60,0.18); box-shadow: 0 0 16px rgba(255,26,60,0.3); }
+  .btn.loading { opacity: 0.5; pointer-events: none; }
+
+  /* ── Power monitoring ── */
+  .power-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .power-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .power-title {
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--textdim);
+    text-transform: uppercase;
+  }
+  .power-toggle {
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--textdim);
+    transition: transform 0.2s;
+  }
+  .power-toggle.open { transform: rotate(180deg); }
+  .power-body {
+    display: none;
+    padding: 0 16px 16px;
+  }
+  .power-body.open { display: block; }
+  .power-grid {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 6px 12px;
+    align-items: center;
+  }
+  .pw-lbl { font-size: 12px; color: var(--textdim); }
+  .pw-val {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--cyan);
+    text-align: right;
+  }
+  .pw-unit { font-size: 11px; color: var(--textdim); font-family: var(--mono); }
+  .pw-divider {
+    grid-column: 1 / -1;
+    height: 1px;
+    background: var(--border);
+    margin: 4px 0;
+  }
+  .pw-ch-header {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 6px 12px;
+    padding-bottom: 4px;
+  }
+  .pw-ch-lbl {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--textdim);
+    text-align: right;
+    font-family: var(--mono);
+  }
+
+  /* ── Footer ── */
+  .footer {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .footer-text {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--textdim);
+  }
+  .refresh-btn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--textdim);
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 4px 10px;
+    cursor: pointer;
+    letter-spacing: 1px;
+  }
+  .refresh-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--card);
+    border: 1px solid var(--cyan);
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--cyan);
+    letter-spacing: 1px;
+    transition: transform 0.3s;
+    z-index: 1000;
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.err { border-color: var(--red); color: var(--red); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <span class="header-title">SONOFF // CTRL</span>
+  <div class="header-status">
+    <div class="status-dot" id="connDot"></div>
+    <span id="connText">--</span>
+  </div>
+</div>
+
+<!-- URL config -->
+<div>
+  <div class="url-row">
+    <input class="url-input" id="urlInput" type="text" placeholder="http://192.168.1.222" spellcheck="false" autocomplete="off">
+    <button class="url-save" onclick="saveUrl()">CONNECT</button>
+  </div>
+  <div class="url-note">Local: http://192.168.1.222 &nbsp;|&nbsp; External: http://49.49.220.254:53177</div>
+</div>
+
+<!-- Relay 1 — Chiller -->
+<div class="relay-card" id="card1">
+  <div class="relay-header">
+    <span class="relay-label">RELAY 1</span>
+    <span class="relay-state unknown" id="state1">- - -</span>
+  </div>
+  <div class="relay-name">CHILLER</div>
+  <div class="btn-row">
+    <button class="btn btn-on"  id="btn1on"  onclick="setRelay(1,true)">ON</button>
+    <button class="btn btn-off" id="btn1off" onclick="setRelay(1,false)">OFF</button>
+  </div>
+</div>
+
+<!-- Relay 2 — Pump -->
+<div class="relay-card" id="card2">
+  <div class="relay-header">
+    <span class="relay-label">RELAY 2</span>
+    <span class="relay-state unknown" id="state2">- - -</span>
+  </div>
+  <div class="relay-name">PUMP</div>
+  <div class="btn-row">
+    <button class="btn btn-on"  id="btn2on"  onclick="setRelay(2,true)">ON</button>
+    <button class="btn btn-off" id="btn2off" onclick="setRelay(2,false)">OFF</button>
+  </div>
+</div>
+
+<!-- Power monitoring (collapsible) -->
+<div class="power-section">
+  <div class="power-header" onclick="togglePower()">
+    <span class="power-title">POWER MONITORING</span>
+    <span class="power-toggle" id="pwToggle">▼</span>
+  </div>
+  <div class="power-body" id="pwBody">
+    <div class="power-grid" id="pwGrid">
+      <span class="pw-lbl">Loading...</span>
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <span class="footer-text" id="lastUpdate">Last sync: --</span>
+  <button class="refresh-btn" onclick="poll()">↻ REFRESH</button>
+</div>
+
+<!-- Toast notification -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Config ────────────────────────────────────────────────
+// Saved to localStorage so it persists when used as a saved file
+let BASE = localStorage.getItem('sonoff_url') || 'https://sonoff-proxy.u4711560.workers.dev/';
+document.getElementById('urlInput').value = BASE;
+
+let pollTimer = null;
+let pwOpen = false;
+
+function saveUrl() {
+  const v = document.getElementById('urlInput').value.trim().replace(/\/$/, '');
+  if (!v) return;
+  BASE = v;
+  localStorage.setItem('sonoff_url', BASE);
+  showToast('URL saved — connecting...');
+  poll();
+}
+
+// ── Tasmota fetch ─────────────────────────────────────────
+async function tasmota(cmd) {
+  const url = `${BASE}?cmnd=${encodeURIComponent(cmd)}`;
+  const r = await fetch(url, { signal: AbortSignal.timeout(4000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+// ── Set relay ─────────────────────────────────────────────
+async function setRelay(ch, on) {
+  const btnId = `btn${ch}${on ? 'on' : 'off'}`;
+  const btn = document.getElementById(btnId);
+  btn.classList.add('loading');
+  try {
+    const d = await tasmota(`Power${ch} ${on ? 'ON' : 'OFF'}`);
+    applyRelayState(ch, d[`POWER${ch}`]);
+    showToast(`Relay ${ch} → ${on ? 'ON' : 'OFF'}`);
+  } catch(e) {
+    showToast(`Error: ${e.message}`, true);
+  } finally {
+    btn.classList.remove('loading');
+  }
+}
+
+// ── Apply relay state to UI ───────────────────────────────
+function applyRelayState(ch, val) {
+  const on = (val === 'ON');
+  const stateEl = document.getElementById(`state${ch}`);
+  const cardEl  = document.getElementById(`card${ch}`);
+  stateEl.textContent = on ? 'ON' : 'OFF';
+  stateEl.className = `relay-state ${on ? 'on' : 'off'}`;
+  cardEl.className  = `relay-card ${on ? 'on' : 'off'}`;
+}
+
+// ── Poll ──────────────────────────────────────────────────
+async function poll() {
+  setConn(null);
+  try {
+    // Get relay states
+    const ps = await tasmota('Power');
+    applyRelayState(1, ps['POWER1'] || ps['POWER'] || 'OFF');
+    applyRelayState(2, ps['POWER2'] || 'OFF');
+    setConn(true);
+
+    // Get power monitoring (non-blocking — doesn't affect relay UI)
+    fetchPower();
+
+    document.getElementById('lastUpdate').textContent =
+      'Last sync: ' + new Date().toLocaleTimeString();
+  } catch(e) {
+    setConn(false);
+    document.getElementById('state1').textContent = '- - -';
+    document.getElementById('state1').className   = 'relay-state unknown';
+    document.getElementById('state2').textContent = '- - -';
+    document.getElementById('state2').className   = 'relay-state unknown';
+    document.getElementById('card1').className    = 'relay-card';
+    document.getElementById('card2').className    = 'relay-card';
+  }
+}
+
+async function fetchPower() {
+  try {
+    const d = await tasmota('Status 8');
+    renderPower(d);
+  } catch(e) { /* silent */ }
+}
+
+// ── Render power data ─────────────────────────────────────
+function renderPower(d) {
+  const sns = d.StatusSNS;
+  if (!sns) return;
+  const grid = document.getElementById('pwGrid');
+
+  // Find energy chip (CSE7761 or BL0930 or similar)
+  const chipKey = Object.keys(sns).find(k => k !== 'Time' && k !== 'Frequency' && typeof sns[k] === 'object');
+  if (!chipKey) return;
+  const c = sns[chipKey];
+  const freq = sns.Frequency || '--';
+
+  const row = (lbl, v1, v2, unit) =>
+    `<span class="pw-lbl">${lbl}</span>` +
+    `<span class="pw-val">${v1}</span>` +
+    `<span class="pw-val">${v2}</span>`;
+
+  // Helper: get per-channel value (array or single)
+  const ch = (v, i) => Array.isArray(v) ? (v[i] ?? '--') : (i === 0 ? v : '--');
+  const fmt = v => typeof v === 'number' ? v.toFixed(v < 10 ? 3 : 0) : v;
+
+  grid.innerHTML =
+    // Column headers
+    `<span class="pw-lbl"></span><span class="pw-val" style="color:var(--textdim);font-size:10px;letter-spacing:2px">CH1</span><span class="pw-val" style="color:var(--textdim);font-size:10px;letter-spacing:2px">CH2</span>` +
+    `<div class="pw-divider"></div>` +
+    // Voltage (shared)
+    `<span class="pw-lbl">Voltage</span><span class="pw-val" style="grid-column:2/4">${c.Voltage ?? '--'} V</span><span></span>` +
+    `<span class="pw-lbl">Frequency</span><span class="pw-val" style="grid-column:2/4">${freq} Hz</span><span></span>` +
+    `<div class="pw-divider"></div>` +
+    row('Current',      fmt(ch(c.Current,0)),     fmt(ch(c.Current,1)),     'A') +
+    `<span class="pw-unit">A</span>` +
+    row('Active Power', fmt(ch(c.ActivePower,0)),  fmt(ch(c.ActivePower,1)), 'W') +
+    `<span class="pw-unit">W</span>` +
+    row('Power Factor', fmt(ch(c.PowerFactor,0)),  fmt(ch(c.PowerFactor,1)), '') +
+    `<span class="pw-unit"></span>` +
+    `<div class="pw-divider"></div>` +
+    row('Today',        fmt(ch(c.EnergyToday,0)),  fmt(ch(c.EnergyToday,1)), 'kWh') +
+    `<span class="pw-unit">kWh</span>` +
+    row('Yesterday',    fmt(ch(c.EnergyYesterday,0)), fmt(ch(c.EnergyYesterday,1)), 'kWh') +
+    `<span class="pw-unit">kWh</span>` +
+    row('Total',        fmt(ch(c.EnergyTotal,0)),  fmt(ch(c.EnergyTotal,1)), 'kWh') +
+    `<span class="pw-unit">kWh</span>`;
+}
+
+// ── Connection indicator ──────────────────────────────────
+function setConn(ok) {
+  const dot  = document.getElementById('connDot');
+  const text = document.getElementById('connText');
+  if (ok === null) { dot.className = 'status-dot'; text.textContent = 'connecting'; return; }
+  if (ok) { dot.className = 'status-dot ok'; text.textContent = 'online'; }
+  else    { dot.className = 'status-dot err'; text.textContent = 'offline'; }
+}
+
+// ── Power section toggle ──────────────────────────────────
+function togglePower() {
+  pwOpen = !pwOpen;
+  document.getElementById('pwBody').classList.toggle('open', pwOpen);
+  document.getElementById('pwToggle').classList.toggle('open', pwOpen);
+  if (pwOpen) fetchPower();
+}
+
+// ── Toast ─────────────────────────────────────────────────
+let toastTimer = null;
+function showToast(msg, isErr = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isErr ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── Auto-refresh every 8s ────────────────────────────────
+poll();
+setInterval(poll, 8000);
+</script>
+</body>
+</html>

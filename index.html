@@ -330,10 +330,10 @@
 <!-- URL config -->
 <div>
   <div class="url-row">
-    <input class="url-input" id="urlInput" type="text" placeholder="http://192.168.1.222" spellcheck="false" autocomplete="off">
+    <input class="url-input" id="urlInput" type="text" placeholder="http://192.168.1.60" spellcheck="false" autocomplete="off">
     <button class="url-save" onclick="saveUrl()">CONNECT</button>
   </div>
-  <div class="url-note">Local: http://192.168.1.222 &nbsp;|&nbsp; External: http://49.49.220.254:53177</div>
+  <div class="url-note">Local: http://192.168.1.60 &nbsp;|&nbsp; External: http://49.49.220.254:44051</div>
 </div>
 
 <!-- Relay 1 — Chiller -->
@@ -387,7 +387,7 @@
 <script>
 // ── Config ────────────────────────────────────────────────
 // Saved to localStorage so it persists when used as a saved file
-let BASE = localStorage.getItem('sonoff_url') || 'https://sonoff-proxy.u4711560.workers.dev/';
+let BASE = localStorage.getItem('sonoff_url') || 'http://49.49.220.254:44051';
 document.getElementById('urlInput').value = BASE;
 
 let pollTimer = null;
